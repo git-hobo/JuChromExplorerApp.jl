@@ -1,0 +1,21 @@
+name = "JuChromExplorerApp"
+uuid = "d9e1b6d5-5976-496e-8835-071e8c12ed2a"
+version = "0.1.0"
+authors = ["Fabian Schweitzer"]
+
+[deps]
+GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
+JuChrom = "202feb93-6b30-4454-a2e9-99db6534a6fb"
+JuChromExplorer = "0f21023a-da05-425f-b34e-2272dc96a0ef"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+
+[sources]
+JuChrom = {url = "https://github.com/oniehuis/JuChrom.jl", rev = "0756408696c678ac0a3e4720c5b4083fda689b1e"}
+JuChromExplorer = {url = "https://github.com/oniehuis/JuChromExplorer.jl", rev = "323488a661f6afd5b528e1ecaa1218315b9e6b18"}
+
+[compat]
+GLMakie = "0.13.15"
+JuChrom = "0.1"
+JuChromExplorer = "0.0.1"
+PrecompileTools = "1"
+julia = "1.12"

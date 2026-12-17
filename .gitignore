@@ -1,0 +1,7 @@
+/build/
+build.log
+*.jl.cov
+*.jl.mem
+.DS_Store
+# Signing certificates hold private keys; keep them out of git unless you mean to.
+meta/**/certificate.pfx

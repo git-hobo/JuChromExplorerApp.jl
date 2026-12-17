@@ -1,0 +1,25 @@
+# Build settings for AppBundler.jl. Run `appbundler status .` to see every
+# setting with its value and where it came from.
+
+[AppBundler]
+app_name = "JuChromExplorer"
+app_summary = "Interactive viewer for GC/MS chromatograms and mass spectra"
+app_description = "Open Agilent ChemStation .D runs by dragging them onto the window. Compare runs, inspect total-ion and extracted-ion chromatograms, and combine scans into mass spectra."
+publisher_name = "JuChromExplorer contributors"
+bundle_identifier = "io.github.oniehuis.juchromexplorer"
+# No console window next to the GUI. `appbundler build . --debug` turns it back on.
+windowed = true
+
+[AppBundler.msix]
+# Must match the signing certificate's subject. With --selfsign AppBundler
+# generates a throwaway certificate with this subject for each build.
+publisher = "CN=JuChromExplorer"
+# Also write JuChromExplorer-<version>-x86_64.exe: double-click to trust the
+# self-signed certificate (one UAC prompt) and install the MSIX.
+bootstrapper = true
+bootstrapper_windowed = true
+
+[AppBundler.juliaimg]
+# Ship precompiled package images, including the workload in
+# src/JuChromExplorerApp.jl that opens a window and plots a sample run.
+precompile = true

@@ -1,0 +1,134 @@
+# Builds JuChromExplorer installers for macOS, Windows and Linux.
+#
+# - Create a GitHub release → the installers are attached to it.
+# - Or run it from the Actions tab ("Run workflow"); the installers are then kept
+#   as workflow artifacts, and attached to a release if you enter its tag.
+#
+# Julia cannot cross-compile, so every platform builds on its own runner. Each
+# build opens a hidden GLMakie window while precompiling; that needs OpenGL,
+# provided by Xvfb on Linux and Mesa's software renderer on Windows.
+
+name: Build installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_tag:
+        description: 'Optional: release tag to attach the installers to'
+        required: false
+        default: ''
+        type: string
+  release:
+    types: [created]
+
+permissions:
+  contents: read
+  actions: write # lets julia-actions/cache delete stale caches
+
+jobs:
+  build:
+    name: ${{ matrix.bundle }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240 # precompiles Makie for several CPU generations
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest,   bundle: dmg,      arch: aarch64 }
+          # Intel Macs: x86_64 Julia runs under Rosetta on the Apple Silicon runner.
+          - { runner: macos-latest,   bundle: dmg,      arch: x86_64 }
+          - { runner: windows-latest, bundle: msix,     arch: x86_64 }
+          - { runner: ubuntu-latest,  bundle: snap,     arch: x86_64 }
+          - { runner: ubuntu-latest,  bundle: appimage, arch: x86_64 }
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # AppBundler numbers builds by commit count (MSIX upgrades need it)
+
+      # Bundle the exact Julia version recorded in Manifest.toml.
+      - name: Read Julia version from Manifest.toml
+        id: julia
+        run: echo "version=$(sed -n 's/^julia_version = "\(.*\)"$/\1/p' Manifest.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ steps.julia.outputs.version }}
+      - uses: julia-actions/cache@v3
+
+      - name: Install OpenGL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+
+      - name: Install OpenGL (Windows)
+        if: runner.os == 'Windows'
+        uses: ssciwr/setup-mesa-dist-win@v3
+        with:
+          deployment-choice: '1' # system-wide desktop OpenGL (llvmpipe)
+
+      - name: Install AppBundler and the app's dependencies
+        run: |
+          julia --project=meta -e 'using Pkg; Pkg.instantiate()'
+          julia --project=. -e 'using Pkg; Pkg.instantiate()'
+
+      # Works around a Julia 1.13 precompile bug with packages in the stdlib
+      # folder; see the comment at the top of the script.
+      - name: Regenerate meta/patches
+        run: julia --project=. meta/fix_weakdeps.jl
+
+      - name: Build ${{ matrix.bundle }}
+        run: |
+          set -o pipefail
+          ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} \
+            julia --project=meta -m AppBundler build . \
+              --build-dir=build --force --selfsign \
+              --target-bundle=${{ matrix.bundle }} --target-arch=${{ matrix.arch }} \
+            2>&1 | tee build.log
+
+      - name: Check that the window code was precompiled
+        run: |
+          if grep -q -e "Skipping GLMakie's OpenGL precompile workload" \
+                     -e "Skipping the GUI precompile workload" build.log; then
+            echo "::warning title=${{ matrix.bundle }} ${{ matrix.arch }} will start slowly::No usable OpenGL while building, so GLMakie was not precompiled. The installer works, but compiles plotting code at every launch. See build.log."
+          fi
+          ls -la build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: JuChromExplorer-${{ matrix.bundle }}-${{ matrix.arch }}
+          path: |
+            build/*.dmg
+            build/*.msix
+            build/*.exe
+            build/*.snap
+            build/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  upload:
+    name: Attach to release
+    runs-on: ubuntu-latest
+    needs: build
+    # Attach whatever was built, even if one platform failed.
+    if: ${{ !cancelled() && (github.event_name == 'release' || inputs.upload_tag != '') }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Upload installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.upload_tag || github.event.release.tag_name }}
+        run: |
+          ls -la artifacts
+          shopt -s nullglob
+          files=(artifacts/*)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::No installers were built."; exit 1; }
+          gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
