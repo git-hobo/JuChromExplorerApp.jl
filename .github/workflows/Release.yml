@@ -3,6 +3,7 @@
 # - Create a GitHub release → the installers are attached to it.
 # - Or run it from the Actions tab ("Run workflow"); the installers are then kept
 #   as workflow artifacts, and attached to a release if you enter its tag.
+# - Jobs that GitHub never gives a machine are re-run by Retry.yml.
 #
 # Julia cannot cross-compile, so every platform builds on its own runner. Each
 # build opens a hidden GLMakie window while precompiling; that needs OpenGL,

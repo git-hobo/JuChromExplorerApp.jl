@@ -1,0 +1,77 @@
+# Re-runs "Build installers" jobs that failed only because GitHub never gave them
+# a machine. When its runners are short (macOS ones especially), GitHub cancels a
+# queued job after about 15 minutes with "The job was not acquired by Runner of
+# type hosted even after multiple attempts". Such a job has no runner and no
+# steps, which is how this tells it apart from a build that ran and failed: those
+# are never retried.
+#
+# After each re-run it waits for the run to finish and checks again, until the
+# run succeeds, fails for a real reason, or has had MAX_ATTEMPTS attempts.
+#
+# GitHub only runs this workflow once this file is on the default branch.
+
+name: Retry jobs that got no runner
+
+on:
+  workflow_run:
+    workflows: [Build installers]
+    types: [completed]
+
+permissions:
+  actions: write # re-run jobs
+
+# One retry loop per build run, even if this workflow is triggered again meanwhile.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # the most GitHub allows; it waits for every re-run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      MAX_ATTEMPTS: 6 # counts every attempt of the run: the first one and up to 5 retries
+    steps:
+      - name: Re-run jobs that got no runner
+        run: |
+          run="repos/$GH_REPO/actions/runs/$RUN_ID"
+          last=0
+          while true; do
+            # Wait for the run to finish an attempt newer than the last one seen
+            # (right after a re-run, the API still shows the old attempt).
+            while true; do
+              read -r attempt status conclusion < <(gh api "$run" --jq '"\(.run_attempt) \(.status) \(.conclusion)"')
+              [ "$status" = completed ] && [ "$attempt" -gt "$last" ] && break
+              sleep 60
+            done
+            last=$attempt
+
+            if [ "$conclusion" != failure ]; then
+              echo "Attempt $attempt ended with '$conclusion'. Nothing to retry."
+              exit 0
+            fi
+
+            # One line per failed job of the latest attempt: "no-runner" if GitHub
+            # never gave it a machine, "ran" otherwise; then a tab and the job name.
+            failed=$(gh api "$run/jobs?filter=latest&per_page=100" --jq '.jobs[]
+              | select(.conclusion != "success" and .conclusion != "skipped")
+              | (if (.runner_name // "") == "" and (.steps // [] | length) == 0
+                 then "no-runner" else "ran" end) + "\t" + .name')
+            echo "Failed jobs in attempt $attempt:"
+            echo "$failed"
+
+            if [ -z "$failed" ] || grep -q '^ran' <<<"$failed"; then
+              echo "A job that ran failed. Not retrying."
+              exit 0
+            fi
+            unstarted=$(cut -f2 <<<"$failed" | paste -sd, - | sed 's/,/, /g')
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::error::Still no runner for $unstarted after $attempt attempts. Re-run the failed jobs by hand later."
+              exit 1
+            fi
+            echo "No runner for $unstarted. Starting attempt $((attempt + 1)) of at most $MAX_ATTEMPTS."
+            gh run rerun "$RUN_ID" --failed
+          done

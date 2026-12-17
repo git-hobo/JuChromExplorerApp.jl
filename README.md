@@ -115,6 +115,7 @@ DMG, MSIX, Snap or AppImage.
 | `meta/Project.toml` | Build-only environment with AppBundler |
 | `meta/fix_weakdeps.jl`, `meta/patches/` | Workaround for a Julia 1.13 precompile bug in bundles (see below) |
 | `.github/workflows/Release.yml` | Builds all installers on GitHub Actions |
+| `.github/workflows/Retry.yml` | Re-runs build jobs that GitHub never gave a machine |
 
 
 #### On Windows
@@ -166,6 +167,11 @@ macOS Apple Silicon and Intel, Windows x64, and Linux x64 (Snap and AppImage).
 Linux builds run under Xvfb and Windows builds use Mesa's software OpenGL, so the
 hidden precompile window can open. If a platform still has no OpenGL, the run shows a
 "will start slowly" warning for that installer.
+
+When GitHub is short of runners (macOS ones especially), it cancels a job that waited
+about 15 minutes without getting a machine. [Retry.yml](.github/workflows/Retry.yml)
+then re-runs just those jobs, up to 6 attempts in all, and attaches the installers to
+the release afterwards. Builds that ran and failed are not retried.
 
 ### Update JuChromExplorer or JuChrom
 
