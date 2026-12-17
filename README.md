@@ -1,9 +1,8 @@
 # JuChromExplorer desktop app
 
 Installers for [JuChromExplorer.jl](https://github.com/oniehuis/JuChromExplorer.jl),
-the interactive GC/MS chromatogram and mass spectrum viewer, for people who don't use
-Julia. Each installer contains Julia, JuChrom, JuChromExplorer and everything else
-the app needs, so nothing else has to be installed.
+the interactive GC/MS chromatogram and mass spectrum viewer. Each installer contains Julia, JuChrom, JuChromExplorer and everything else
+the app needs. Can be used to create installers or start the Explorer up via Julia.
 
 ## For users
 
@@ -41,38 +40,7 @@ for all keyboard and mouse controls. **Ctrl+S** (Cmd+S on a Mac) saves the sessi
 
 Shimadzu files are not supported by the app: JuChrom reads them through Python.
 
-### If it doesn't start
-
-JuChromExplorer needs a graphics driver that supports **OpenGL 3.3**. Most computers
-from the last ten years do. Remote desktop sessions and virtual machines often don't.
-
-If the app can't start it shows an error message, and saves the details to
-`JuChromExplorer-error.log` in the app's data folder:
-
-- macOS: `~/.config/JuChromExplorer/`
-- Windows: `%LOCALAPPDATA%\Packages\io.github.oniehuis.juchromexplorer_…\LocalState\`
-- Linux: `~/snap/juchromexplorer/current/` for the Snap; the system temp folder (usually `/tmp`) for the AppImage
-
-## For maintainers
-
-This repository holds no viewer code. It is a small Julia package,
-`JuChromExplorerApp`, with an `@main` entry point
-([src/JuChromExplorerApp.jl](src/JuChromExplorerApp.jl)) that opens an empty
-explorer with a built-in importer and waits until the window closes.
-[AppBundler.jl](https://github.com/PeaceFounder/AppBundler.jl) turns it into a
-DMG, MSIX, Snap or AppImage.
-
-| File | Purpose |
-|---|---|
-| `Project.toml`, `Manifest.toml` | The app and the exact versions it ships, including the Julia version. JuChrom and JuChromExplorer are pinned to git commits in `[sources]`. |
-| `src/JuChromExplorerApp.jl` | Importer, entry point, error dialog, precompile workload |
-| `LocalPreferences.toml` | AppBundler settings: name, description, windowed mode, MSIX publisher and `.exe` installer |
-| `meta/icon.svg` | App icon: the four traces of the [JuChrom logo](https://oniehuis.github.io/JuChrom.jl/dev/assets/logo.svg), narrowed to fit a square tile. AppBundler derives the macOS, Windows and Linux icons from it |
-| `meta/Project.toml` | Build-only environment with AppBundler |
-| `meta/fix_weakdeps.jl`, `meta/patches/` | Workaround for a Julia 1.13 precompile bug in bundles (see below) |
-| `.github/workflows/Release.yml` | Builds all installers on GitHub Actions |
-
-### Run it without building
+### Run it from the repo without building
 
 ```sh
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
@@ -80,9 +48,10 @@ julia --project=. -m JuChromExplorerApp            # empty window
 julia --project=. -m JuChromExplorerApp path/to/Sample.D
 ```
 
+
 ### Build an installer locally
 
-Julia can't cross-compile, so each OS builds its own installer.
+Julia can't cross-compile, so each OS builds its own installer. Execute in terminal from the repository root.
 
 ```sh
 julia --project=meta -e 'using Pkg; Pkg.instantiate()'
@@ -115,6 +84,38 @@ and keeps the console. Run the bundled Julia inside it to see the errors:
 `bin/julia -m JuChromExplorerApp` (`bin\julia.exe` on Windows,
 `Contents/Libraries/bin/julia` inside the app on macOS). The normal Windows build
 turns `julia.exe` into a GUI program, which is why it prints nothing.
+
+### If it doesn't start
+
+JuChromExplorer needs a graphics driver that supports **OpenGL 3.3**. Most computers
+from the last ten years do. Remote desktop sessions and virtual machines often don't.
+
+If the app can't start it shows an error message, and saves the details to
+`JuChromExplorer-error.log` in the app's data folder:
+
+- macOS: `~/.config/JuChromExplorer/`
+- Windows: `%LOCALAPPDATA%\Packages\io.github.oniehuis.juchromexplorer_…\LocalState\`
+- Linux: `~/snap/juchromexplorer/current/` for the Snap; the system temp folder (usually `/tmp`) for the AppImage
+
+## For maintainers
+
+This Julia package builds and starts the JuChromExplorer(https://github.com/oniehuis/JuChromExplorer.jl) as a standalone executable.
+`JuChromExplorerApp`, with an `@main` entry point
+([src/JuChromExplorerApp.jl](src/JuChromExplorerApp.jl)) that opens an empty
+explorer with a built-in importer and waits until the window closes.
+[AppBundler.jl](https://github.com/PeaceFounder/AppBundler.jl) turns it into a
+DMG, MSIX, Snap or AppImage.
+
+| File | Purpose |
+|---|---|
+| `Project.toml`, `Manifest.toml` | The app and the exact versions it ships, including the Julia version. JuChrom and JuChromExplorer are pinned to git commits in `[sources]`. |
+| `src/JuChromExplorerApp.jl` | Importer, entry point, error dialog, precompile workload |
+| `LocalPreferences.toml` | AppBundler settings: name, description, windowed mode, MSIX publisher and `.exe` installer |
+| `meta/icon.svg` | App icon: the four traces of the [JuChrom logo](https://oniehuis.github.io/JuChrom.jl/dev/assets/logo.svg), narrowed to fit a square tile. AppBundler derives the macOS, Windows and Linux icons from it |
+| `meta/Project.toml` | Build-only environment with AppBundler |
+| `meta/fix_weakdeps.jl`, `meta/patches/` | Workaround for a Julia 1.13 precompile bug in bundles (see below) |
+| `.github/workflows/Release.yml` | Builds all installers on GitHub Actions |
+
 
 #### On Windows
 
